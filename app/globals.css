@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --ink: #1F1A16;
+    --sand-50: #FBF7F1;
+    --sand-100: #F3EADD;
+    --sand-200: #E3D7C7;
+    --sand-300: #DFD1C0;
+    --stone: #6B6057;
+    --terracotta: #C2491D;
+    --terracotta-deep: #8E3315;
+    --terracotta-soft: #E8845C;
+    --sky-accent: #1793D4;
+    --dark-surface: #2B241E;
+    --dark-divider: #3D332B;
+    --dark-muted: #C2B5A6;
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+body {
+  background-color: #FBF7F1;
+  color: #1F1A16;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+html.dark body {
+  background-color: #1F1A16;
+  color: #F3EADD;
+}
+
+.font-arabic {
+  font-family: var(--font-arabic), var(--font-sans), sans-serif;
+}
+
+html[lang="ar"] body {
+  font-family: var(--font-arabic), var(--font-sans), sans-serif;
+  line-height: 1.8;
+  letter-spacing: 0;
+}
+
+html[lang="ar"] h1,
+html[lang="ar"] h2,
+html[lang="ar"] h3,
+html[lang="ar"] h4 {
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+
+[dir="rtl"] {
+  text-align: start;
+}
+
+/* Subtle architectural textures (<6% opacity) */
+.pattern-brick {
+  background-image:
+    linear-gradient(90deg, rgba(194, 73, 29, 0.045) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(194, 73, 29, 0.045) 1px, transparent 1px);
+  background-size: 48px 24px;
+}
+
+html.dark .pattern-brick {
+  background-image:
+    linear-gradient(90deg, rgba(243, 234, 221, 0.04) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(243, 234, 221, 0.04) 1px, transparent 1px);
+}
+
+.pattern-blueprint {
+  background-image:
+    linear-gradient(to right, rgba(107, 96, 87, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(107, 96, 87, 0.055) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+html.dark .pattern-blueprint {
+  background-image:
+    linear-gradient(to right, rgba(243, 234, 221, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(243, 234, 221, 0.04) 1px, transparent 1px);
+}
+
+.pattern-lattice {
+  background-image: radial-gradient(rgba(194, 73, 29, 0.055) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+html.dark .pattern-lattice {
+  background-image: radial-gradient(rgba(232, 132, 92, 0.05) 1px, transparent 1px);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #F3EADD;
+}
+html.dark ::-webkit-scrollbar-track {
+  background: #1F1A16;
+}
+::-webkit-scrollbar-thumb {
+  background: #DFD1C0;
+  border-radius: 4px;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: #3D332B;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #C2491D;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

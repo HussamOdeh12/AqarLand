@@ -1,0 +1,8 @@
+{
+  "name": "Aqar Land | Contracting, Property Management & Maintenance in Abu Dhabi",
+  "description": "Emirati-owned contracting, property management, project management, and general maintenance enterprise in Abu Dhabi, UAE.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
