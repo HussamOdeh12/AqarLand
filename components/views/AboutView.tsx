@@ -1,183 +1,204 @@
 'use client';
 
-import React from 'react';
-import Link from 'next/link';
-import Image from 'next/image';
+import React, { useRef } from 'react';
 import { useLanguage } from '@/lib/language-context';
-import { BRAND, getActiveContacts } from '@/src/config/brand';
+import { BRAND } from '@/src/config/brand';
 import {
   CORE_VALUES,
+  MISSION_PILLARS,
   MISSION_STATEMENT,
   OWNERSHIP_STATEMENT,
   VISION_STATEMENT,
   getLocalizedPath,
 } from '@/src/data/content';
+import { getCopy } from '@/src/data/i18n';
+import { useHairlineDraw, useImageReveal, useLineReveal } from '@/src/lib/motion';
+import { Eyebrow } from '@/src/components/ui/Eyebrow';
+import { Hairline } from '@/src/components/ui/Hairline';
+import { ActionLink } from '@/src/components/ui/ActionLink';
+import { MediaSlot } from '@/src/components/media/MediaSlot';
 import ClosingCtaBand from '@/components/ClosingCtaBand';
-import { ArrowRight, ArrowLeft } from 'lucide-react';
 
 export default function AboutView() {
+  const scopeRef = useRef<HTMLDivElement | null>(null);
   const { lang, isAr } = useLanguage();
-  const contacts = getActiveContacts();
-  const ArrowIcon = isAr ? ArrowLeft : ArrowRight;
+  const copy = getCopy(lang);
+
+  useLineReveal(scopeRef);
+  useImageReveal(scopeRef, '[data-image-reveal]', isAr);
+  useHairlineDraw(scopeRef, '[data-hairline]', isAr);
 
   return (
-    <div className="flex flex-col bg-[#FBF7F1] dark:bg-[#1F1A16] text-[#1F1A16] dark:text-[#F3EADD]">
-      {/* 1. Corporate Profile Header */}
-      <section className="border-b border-[#E3D7C7] dark:border-[#3D332B] bg-[#F3EADD]/50 dark:bg-[#2B241E]/40 py-16 lg:py-24 pattern-brick">
-        <div className="mx-auto max-w-7xl px-6 lg:px-10">
-          <div className="max-w-3xl space-y-4">
-            <p className="text-xs font-semibold text-[#8E3315] dark:text-[#E8845C]">
-              {isAr ? 'ملف المؤسسة • أبوظبي، الإمارات' : 'Corporate Profile · Abu Dhabi, UAE'}
-            </p>
-            <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-[#1F1A16] dark:text-[#F3EADD] leading-tight text-balance">
-              {isAr ? 'عن عقار لاند' : 'About Aqar Land'}
+    <div
+      ref={scopeRef}
+      className="flex flex-col bg-[#FBF7F1] dark:bg-[#1F1A16] text-[#1F1A16] dark:text-[#F3EADD]"
+    >
+      {/* Editorial Statement & Arch Photo */}
+      <section className="pt-32 sm:pt-36 pb-20 lg:pb-28 page-gutter border-b border-[#1F1A16]/14 dark:border-[#F3EADD]/14">
+        <div className="mx-auto max-w-[1440px] grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+          <div className="lg:col-span-7 space-y-7">
+            <div data-line-reveal>
+              <Eyebrow>{copy.about.eyebrow}</Eyebrow>
+            </div>
+            <h1
+              data-line-reveal
+              className="display-hero text-[#1F1A16] dark:text-[#F3EADD] max-w-[14ch]"
+            >
+              {copy.about.heading}
             </h1>
-            <p className="text-base sm:text-lg text-[#6B6057] dark:text-[#C2B5A6] leading-relaxed">
-              {isAr
-                ? 'مؤسسة إماراتية مملوكة بالكامل لمواطني دولة الإمارات، تعمل في المقاولات وإدارة المشاريع وإدارة العقارات والصيانة العامة في أبوظبي.'
-                : 'A 100% Emirati-owned enterprise in Abu Dhabi delivering contracting, project management, property management, and general maintenance.'}
+            <p
+              data-line-reveal
+              className="text-base sm:text-lg lg:text-xl text-[#6B6057] dark:text-[#B8AEA3] max-w-2xl leading-relaxed"
+            >
+              {copy.about.subtitle}
             </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Emirati Ownership & Corporate Narrative */}
-      <section className="border-b border-[#E3D7C7] dark:border-[#3D332B] py-16 lg:py-24">
-        <div className="mx-auto max-w-7xl px-6 lg:px-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-            <div className="lg:col-span-7 space-y-6">
-              <p className="text-xs font-semibold text-[#8E3315] dark:text-[#E8845C]">
-                {isAr ? 'الملكية والقيادة الوطنية' : 'Identity & Ownership'}
-              </p>
-              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#1F1A16] dark:text-[#F3EADD] text-balance">
-                {isAr ? OWNERSHIP_STATEMENT.headingAr : OWNERSHIP_STATEMENT.headingEn}
-              </h2>
-              <p className="text-base text-[#6B6057] dark:text-[#C2B5A6] leading-relaxed">
-                {isAr ? OWNERSHIP_STATEMENT.bodyAr : OWNERSHIP_STATEMENT.bodyEn}
-              </p>
-
-              {/* Legal Entity Info Box (Permitted on About page) */}
-              <div className="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="rounded-xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#F3EADD]/50 dark:bg-[#2B241E] p-5 space-y-1.5">
-                  <span className="text-xs font-semibold text-[#8E3315] dark:text-[#E8845C] block">
-                    {isAr ? 'الاسم القانوني المسجل' : 'Registered Legal Entity'}
-                  </span>
-                  <p className="text-sm font-semibold text-[#1F1A16] dark:text-[#F3EADD]">
-                    {BRAND.legalEn}
-                  </p>
-                  <p className="font-arabic text-sm text-[#6B6057] dark:text-[#C2B5A6]">
-                    {BRAND.legalAr}
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#F3EADD]/50 dark:bg-[#2B241E] p-5 space-y-1.5">
-                  <span className="text-xs font-semibold text-[#8E3315] dark:text-[#E8845C] block">
-                    {isAr ? 'المقر الرئيسي' : 'Headquarters'}
-                  </span>
-                  <p className="text-sm font-semibold text-[#1F1A16] dark:text-[#F3EADD]">
-                    {isAr ? contacts.addressAr : contacts.addressEn}
-                  </p>
-                  <p className="text-xs text-[#6B6057] dark:text-[#C2B5A6] tabular-nums" dir="ltr">
-                    {contacts.landline}
-                  </p>
-                </div>
-              </div>
+            <div data-line-reveal className="pt-2">
+              <ActionLink href={getLocalizedPath('/quality', lang)} isAr={isAr} variant="primary">
+                {copy.about.qualityBtn}
+              </ActionLink>
             </div>
+          </div>
 
-            {/* Arch Photo */}
-            <div className="lg:col-span-5">
-              <div className="mx-auto max-w-md lg:max-w-none rounded-t-[240px] rounded-b-2xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#F3EADD] dark:bg-[#2B241E] p-3">
-                <div className="relative aspect-[4/5] w-full overflow-hidden rounded-t-[228px] rounded-b-xl bg-[#2B241E]">
-                  <Image
-                    src="/images/about/about-hq.jpg"
-                    alt={
-                      isAr
-                        ? 'مباني ومشاريع عقار لاند في أبوظبي'
-                        : 'Aqar Land contracting operations in Abu Dhabi, UAE'
-                    }
-                    fill
-                    sizes="(max-width: 1024px) 100vw, 40vw"
-                    className="object-cover"
-                  />
-                </div>
-                <div className="mt-3 px-2 flex items-center justify-between text-xs text-[#6B6057] dark:text-[#C2B5A6]">
-                  <span>{isAr ? 'أبوظبي، الإمارات' : 'Abu Dhabi, UAE'}</span>
-                  <span>{isAr ? 'ملكية إماراتية 100%' : '100% Emirati-owned'}</span>
-                </div>
-              </div>
+          <div className="lg:col-span-5" data-image-reveal>
+            <div className="mx-auto max-w-md lg:ms-auto lg:me-0">
+              <MediaSlot
+                id="about-hq-arch"
+                locale={lang}
+                arch
+                priority
+                sizes="(max-width: 1024px) 92vw, 38vw"
+              />
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. Vision & Mission */}
-      <section className="border-b border-[#E3D7C7] dark:border-[#3D332B] bg-[#F3EADD]/45 dark:bg-[#2B241E]/40 py-16 lg:py-24">
-        <div className="mx-auto max-w-7xl px-6 lg:px-10 grid grid-cols-1 md:grid-cols-2 gap-8">
-          <div className="rounded-2xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#FBF7F1] dark:bg-[#1F1A16] p-8 lg:p-10 space-y-4">
-            <p className="text-xs font-semibold text-[#8E3315] dark:text-[#E8845C]">
-              {isAr ? 'رؤيتنا' : 'Our Vision'}
+      {/* Ownership & Legal Entity */}
+      <section className="bg-[#F3EADD] dark:bg-[#2B241E] border-b border-[#1F1A16]/14 dark:border-[#F3EADD]/14 page-gutter py-20 lg:py-28">
+        <div className="mx-auto max-w-[1440px] grid grid-cols-1 lg:grid-cols-12 gap-12">
+          <div className="lg:col-span-7 space-y-5">
+            <Eyebrow>{copy.about.identityEyebrow}</Eyebrow>
+            <h2 className="heading-section text-[#1F1A16] dark:text-[#F3EADD]">
+              {isAr ? OWNERSHIP_STATEMENT.headingAr : OWNERSHIP_STATEMENT.headingEn}
+            </h2>
+            <p className="text-base sm:text-lg text-[#6B6057] dark:text-[#B8AEA3] leading-relaxed max-w-2xl">
+              {isAr ? OWNERSHIP_STATEMENT.bodyAr : OWNERSHIP_STATEMENT.bodyEn}
             </p>
-            <h3 className="text-2xl font-bold text-[#1F1A16] dark:text-[#F3EADD]">
-              {isAr ? 'عقارات تبقى إرثاً مستداماً' : 'Building properties that endure'}
-            </h3>
-            <p className="text-sm sm:text-base text-[#6B6057] dark:text-[#C2B5A6] leading-relaxed">
+          </div>
+
+          <div className="lg:col-span-5 flex flex-col justify-center gap-6 border-t lg:border-t-0 lg:border-s border-[#1F1A16]/14 dark:border-[#F3EADD]/14 pt-8 lg:pt-0 lg:ps-12">
+            <div className="space-y-1.5">
+              <p className="text-xs text-[#6B6057] dark:text-[#B8AEA3]">{copy.about.legalLabel}</p>
+              <p className="text-lg font-medium text-[#1F1A16] dark:text-[#F3EADD]">
+                {isAr ? BRAND.legalAr : BRAND.legalEn}
+              </p>
+            </div>
+            <Hairline />
+            <div className="space-y-1.5">
+              <p className="text-xs text-[#6B6057] dark:text-[#B8AEA3]">{copy.about.hqLabel}</p>
+              <p className="text-lg font-medium text-[#1F1A16] dark:text-[#F3EADD]">
+                {isAr ? BRAND.locationAr : BRAND.locationEn}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Vision & Mission */}
+      <section className="bg-[#1F1A16] text-[#F3EADD] page-gutter py-24 lg:py-32">
+        <div className="mx-auto max-w-[1440px] grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20">
+          <div className="space-y-5 border-t border-[#F3EADD]/14 pt-8">
+            <Eyebrow onDark>{copy.about.visionEyebrow}</Eyebrow>
+            <h2 className="text-2xl sm:text-3xl font-medium text-[#F3EADD]">
+              {copy.about.visionHeading}
+            </h2>
+            <p className="text-base sm:text-lg text-[#B8AEA3] leading-relaxed">
               {isAr ? VISION_STATEMENT.ar : VISION_STATEMENT.en}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#FBF7F1] dark:bg-[#1F1A16] p-8 lg:p-10 space-y-4">
-            <p className="text-xs font-semibold text-[#8E3315] dark:text-[#E8845C]">
-              {isAr ? 'رسالتنا' : 'Our Mission'}
-            </p>
-            <h3 className="text-2xl font-bold text-[#1F1A16] dark:text-[#F3EADD]">
-              {isAr ? 'الكفاءة والجودة والالتزام بالمواعيد' : 'Cost-effectiveness, efficiency, and quality'}
-            </h3>
-            <p className="text-sm sm:text-base text-[#6B6057] dark:text-[#C2B5A6] leading-relaxed">
+          <div className="space-y-5 border-t border-[#F3EADD]/14 pt-8">
+            <Eyebrow onDark>{copy.about.missionEyebrow}</Eyebrow>
+            <h2 className="text-2xl sm:text-3xl font-medium text-[#F3EADD]">
+              {copy.about.missionHeading}
+            </h2>
+            <p className="text-base sm:text-lg text-[#B8AEA3] leading-relaxed">
               {isAr ? MISSION_STATEMENT.ar : MISSION_STATEMENT.en}
             </p>
           </div>
         </div>
       </section>
 
-      {/* 4. Core Values */}
-      <section className="py-16 lg:py-24">
-        <div className="mx-auto max-w-7xl px-6 lg:px-10">
-          <div className="max-w-2xl mb-12 space-y-3">
-            <p className="text-xs font-semibold text-[#8E3315] dark:text-[#E8845C]">
-              {isAr ? 'القيم الأساسية' : 'Core Principles'}
-            </p>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#1F1A16] dark:text-[#F3EADD]">
-              {isAr ? 'المبادئ التي توجه أعمالنا اليومية' : 'How we manage sites and client commitments'}
+      {/* Core Values Hairline Grid */}
+      <section className="border-b border-[#1F1A16]/14 dark:border-[#F3EADD]/14 page-gutter py-24 lg:py-32">
+        <div className="mx-auto max-w-[1440px] space-y-12">
+          <div className="space-y-3">
+            <Eyebrow>{copy.about.valuesEyebrow}</Eyebrow>
+            <h2 className="heading-section text-[#1F1A16] dark:text-[#F3EADD]">
+              {copy.about.valuesHeading}
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {CORE_VALUES.map((val) => (
+          <Hairline />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
+            {CORE_VALUES.map((val, idx) => (
               <div
                 key={val.num}
-                className="rounded-2xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#F3EADD]/35 dark:bg-[#2B241E]/75 p-7 space-y-3"
+                className={`space-y-4 ${
+                  idx > 0
+                    ? 'lg:border-s lg:border-[#1F1A16]/14 dark:lg:border-[#F3EADD]/14 lg:ps-8'
+                    : ''
+                }`}
               >
-                <span className="text-sm font-bold text-[#8E3315] dark:text-[#E8845C] tabular-nums block">
+                <span
+                  dir="ltr"
+                  className="inline-block text-xs font-semibold tabular-nums text-[#8E3315] dark:text-[#E8845C]"
+                >
                   {val.num}
                 </span>
-                <h3 className="text-lg font-semibold text-[#1F1A16] dark:text-[#F3EADD]">
+                <h3 className="text-xl font-medium text-[#1F1A16] dark:text-[#F3EADD]">
                   {isAr ? val.titleAr : val.titleEn}
                 </h3>
-                <p className="text-sm text-[#6B6057] dark:text-[#C2B5A6] leading-relaxed">
+                <p className="text-sm text-[#6B6057] dark:text-[#B8AEA3] leading-relaxed">
                   {isAr ? val.descAr : val.descEn}
                 </p>
               </div>
             ))}
           </div>
+        </div>
+      </section>
 
-          <div className="mt-10 flex flex-wrap gap-4">
-            <Link
-              href={getLocalizedPath('/quality', lang)}
-              className="min-h-[46px] inline-flex items-center gap-2 rounded-xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#F3EADD]/60 dark:bg-[#2B241E] px-6 py-3 text-sm font-semibold text-[#1F1A16] dark:text-[#F3EADD] hover:border-[#C2491D]"
-            >
-              <span>{isAr ? 'استعراض منهجية الجودة' : 'Explore Quality & Approach'}</span>
-              <ArrowIcon className="h-4 w-4" />
-            </Link>
+      {/* Four Mission Pillars */}
+      <section className="bg-[#F3EADD] dark:bg-[#2B241E] page-gutter py-24 lg:py-28">
+        <div className="mx-auto max-w-[1440px] space-y-12">
+          <div className="space-y-3">
+            <Eyebrow>{copy.about.missionPillarsEyebrow}</Eyebrow>
+            <h2 className="heading-section text-[#1F1A16] dark:text-[#F3EADD]">
+              {copy.about.missionPillarsHeading}
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {MISSION_PILLARS.map((pillar) => (
+              <article
+                key={pillar.num}
+                className="rounded-2xl border border-[#1F1A16]/14 dark:border-[#F3EADD]/14 bg-[#FBF7F1] dark:bg-[#1F1A16] p-7 space-y-3"
+              >
+                <span
+                  dir="ltr"
+                  className="text-xs font-semibold tabular-nums text-[#8E3315] dark:text-[#E8845C]"
+                >
+                  {pillar.num}
+                </span>
+                <h3 className="text-xl font-medium text-[#1F1A16] dark:text-[#F3EADD]">
+                  {isAr ? pillar.titleAr : pillar.titleEn}
+                </h3>
+                <p className="text-sm sm:text-base text-[#6B6057] dark:text-[#B8AEA3] leading-relaxed">
+                  {isAr ? pillar.descAr : pillar.descEn}
+                </p>
+              </article>
+            ))}
           </div>
         </div>
       </section>

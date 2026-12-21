@@ -3,44 +3,44 @@
 import React from 'react';
 import { useLanguage } from '@/lib/language-context';
 import { BRAND, getActiveContacts } from '@/src/config/brand';
+import { getCopy } from '@/src/data/i18n';
+import { Eyebrow } from '@/src/components/ui/Eyebrow';
+import { Hairline } from '@/src/components/ui/Hairline';
 
 export default function PrivacyView() {
-  const { isAr } = useLanguage();
+  const { lang, isAr } = useLanguage();
+  const copy = getCopy(lang);
   const contacts = getActiveContacts();
 
   return (
     <div className="flex flex-col bg-[#FBF7F1] dark:bg-[#1F1A16] text-[#1F1A16] dark:text-[#F3EADD]">
-      <section className="border-b border-[#E3D7C7] dark:border-[#3D332B] bg-[#F3EADD]/50 dark:bg-[#2B241E]/40 py-16 lg:py-20">
-        <div className="mx-auto max-w-4xl px-6 lg:px-10 space-y-3">
-          <p className="text-xs font-semibold text-[#8E3315] dark:text-[#E8845C]">
-            {isAr ? 'السياسات والشفافية • دولة الإمارات' : 'Legal & Governance · UAE'}
-          </p>
-          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#1F1A16] dark:text-[#F3EADD]">
-            {isAr ? 'سياسة الخصوصية' : 'Privacy Policy'}
+      <section className="pt-32 sm:pt-36 pb-14 lg:pb-16 page-gutter border-b border-[#1F1A16]/14 dark:border-[#F3EADD]/14">
+        <div className="mx-auto max-w-4xl space-y-4">
+          <Eyebrow>{copy.legal.privacyEyebrow}</Eyebrow>
+          <h1 className="heading-section text-[#1F1A16] dark:text-[#F3EADD]">
+            {copy.legal.privacyHeading}
           </h1>
-          <p className="text-sm sm:text-base text-[#6B6057] dark:text-[#C2B5A6]">
-            {isAr
-              ? 'التزام مؤسسة عقارلاند للمقاولات العامة والنقل بحماية خصوصيتك ومعلوماتك وفق القوانين المعمول بها في دولة الإمارات.'
-              : 'Our commitment to data protection and client privacy under UAE commercial regulations.'}
+          <p className="text-sm sm:text-base text-[#6B6057] dark:text-[#B8AEA3] leading-relaxed">
+            {copy.legal.privacySub}
           </p>
         </div>
       </section>
 
-      <section className="py-14 lg:py-16">
-        <div className="mx-auto max-w-4xl px-6 lg:px-10 space-y-6">
-          {isAr && (
-            <div className="rounded-xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#F3EADD]/60 dark:bg-[#2B241E] p-5 text-sm text-[#1F1A16] dark:text-[#F3EADD]">
-              ملاحظة: النص القانوني المعتمد لسياسة الخصوصية منشور أدناه باللغة الإنجليزية كما هو معتمد في وثائق المؤسسة.
+      <section className="page-gutter py-16 lg:py-24">
+        <div className="mx-auto max-w-4xl space-y-8">
+          {isAr && copy.legal.arabicNotice && (
+            <div className="rounded-[12px] border border-[#1F1A16]/14 dark:border-[#F3EADD]/14 bg-[#F3EADD] dark:bg-[#2B241E] p-5 text-sm text-[#1F1A16] dark:text-[#F3EADD]">
+              {copy.legal.arabicNotice}
             </div>
           )}
 
           <div
             dir="ltr"
             lang="en"
-            className="rounded-2xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#F3EADD]/35 dark:bg-[#2B241E]/75 p-8 sm:p-10 space-y-8 text-sm sm:text-base leading-relaxed text-[#6B6057] dark:text-[#C2B5A6]"
+            className="space-y-10 text-sm sm:text-base leading-relaxed text-[#6B6057] dark:text-[#B8AEA3]"
           >
             <div>
-              <h2 className="text-xl font-bold text-[#1F1A16] dark:text-[#F3EADD] mb-2">
+              <h2 className="text-xl font-medium text-[#1F1A16] dark:text-[#F3EADD] mb-2">
                 1. Introduction &amp; Scope
               </h2>
               <p>
@@ -49,7 +49,7 @@ export default function PrivacyView() {
             </div>
 
             <div>
-              <h2 className="text-xl font-bold text-[#1F1A16] dark:text-[#F3EADD] mb-2">
+              <h2 className="text-xl font-medium text-[#1F1A16] dark:text-[#F3EADD] mb-2">
                 2. Information Handled
               </h2>
               <p>
@@ -58,7 +58,7 @@ export default function PrivacyView() {
             </div>
 
             <div>
-              <h2 className="text-xl font-bold text-[#1F1A16] dark:text-[#F3EADD] mb-2">
+              <h2 className="text-xl font-medium text-[#1F1A16] dark:text-[#F3EADD] mb-2">
                 3. Blueprint &amp; Data Confidentiality
               </h2>
               <p>
@@ -66,10 +66,17 @@ export default function PrivacyView() {
               </p>
             </div>
 
-            <div className="pt-6 border-t border-[#E3D7C7] dark:border-[#3D332B] flex flex-wrap items-center gap-6 text-xs">
-              <span className="font-semibold text-[#8E3315] dark:text-[#E8845C]">{BRAND.legalEn}</span>
+            <Hairline />
+
+            <div className="flex flex-wrap items-center gap-6 text-xs">
+              <span className="font-semibold text-[#8E3315] dark:text-[#E8845C]">
+                {BRAND.legalEn}
+              </span>
               <span>Abu Dhabi, United Arab Emirates</span>
-              <a href={contacts.emailMailto} className="text-[#8E3315] dark:text-[#E8845C] hover:underline">
+              <a
+                href={contacts.emailMailto}
+                className="text-[#8E3315] dark:text-[#E8845C] hover:underline"
+              >
                 {contacts.email}
               </a>
             </div>

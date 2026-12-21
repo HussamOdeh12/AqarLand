@@ -5,9 +5,11 @@ import {
   computeProjectStats,
   filterAndSortProjects,
   formatAedAmount,
+  getProjectYears,
   parseScopeFilterParam,
   parseSortParam,
   parseStatusFilterParam,
+  parseYearFilterParam,
 } from './projects';
 
 test('computeProjectStats derives exact totals from PROJECTS', () => {
@@ -19,7 +21,7 @@ test('computeProjectStats derives exact totals from PROJECTS', () => {
   assert.equal(stats.totalValueMillionsFormatted, 'AED 14.55M');
 });
 
-test('filterAndSortProjects filters by status and scope accurately', () => {
+test('filterAndSortProjects filters by status, year, and scope accurately', () => {
   const completed = filterAndSortProjects(PROJECTS, { status: 'completed' });
   assert.equal(completed.length, 5);
   assert.ok(completed.every((p) => p.status === 'completed'));
@@ -27,6 +29,12 @@ test('filterAndSortProjects filters by status and scope accurately', () => {
   const inProgress = filterAndSortProjects(PROJECTS, { status: 'in-progress' });
   assert.equal(inProgress.length, 3);
   assert.ok(inProgress.every((p) => p.status === 'in-progress'));
+
+  const y2024 = filterAndSortProjects(PROJECTS, { year: 2024 });
+  assert.equal(y2024.length, 3);
+  assert.ok(y2024.every((p) => p.year === 2024));
+
+  assert.deepEqual(getProjectYears(PROJECTS), [2025, 2024, 2023]);
 
   const majlisOnly = filterAndSortProjects(PROJECTS, { scope: 'majlis' });
   assert.equal(majlisOnly.length, 1);
@@ -57,7 +65,6 @@ test('filterAndSortProjects sorts by value and year', () => {
   assert.equal(byValueAsc[byValueAsc.length - 1].amountAed, 2_300_000);
 
   const byYearDesc = filterAndSortProjects(PROJECTS, { sort: 'year-desc' });
-  // In-progress projects without completion year sort ahead (ongoing), followed by 2025, 2024, 2023
   assert.equal(byYearDesc[byYearDesc.length - 1].year, 2023);
 });
 
@@ -69,6 +76,9 @@ test('formatAedAmount formats numbers with commas cleanly', () => {
 test('URL parameter parsers sanitize invalid inputs to safe defaults', () => {
   assert.equal(parseStatusFilterParam('completed'), 'completed');
   assert.equal(parseStatusFilterParam('invalid'), 'all');
+  assert.equal(parseYearFilterParam('2024'), 2024);
+  assert.equal(parseYearFilterParam('1990'), 'all');
+  assert.equal(parseYearFilterParam('abc'), 'all');
   assert.equal(parseScopeFilterParam('guard-room'), 'guard-room');
   assert.equal(parseScopeFilterParam('unknown-scope'), 'all');
   assert.equal(parseSortParam('value-desc'), 'value-desc');

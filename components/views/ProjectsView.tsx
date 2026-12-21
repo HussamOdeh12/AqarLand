@@ -1,133 +1,184 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import Image from 'next/image';
+import React, { useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Search, ArrowUpRight, ArrowUpLeft } from 'lucide-react';
 import { useLanguage } from '@/lib/language-context';
 import { PROJECT_PHOTOS_ARE_ACTUAL } from '@/src/config/brand';
-import { getLocalizedPath } from '@/src/data/content';
 import {
   PROJECTS,
-  PROJECT_SCOPE_LABELS,
-  ProjectRecord,
-  ProjectScopeKey,
-  ProjectSortKey,
-  ProjectStatusFilter,
   computeProjectStats,
   filterAndSortProjects,
   formatAedAmount,
-  parseScopeFilterParam,
-  parseSortParam,
+  getProjectYears,
   parseStatusFilterParam,
+  parseSortParam,
+  parseYearFilterParam,
+  type ProjectRecord,
+  type ProjectSortKey,
+  type ProjectStatusFilter,
 } from '@/src/data/projects';
+import { getCopy } from '@/src/data/i18n';
+import { useHairlineDraw, useImageReveal, useLineReveal } from '@/src/lib/motion';
+import { Eyebrow } from '@/src/components/ui/Eyebrow';
+import { Hairline } from '@/src/components/ui/Hairline';
+import { MediaSlot } from '@/src/components/media/MediaSlot';
+import { ProjectDetailModal } from '@/src/components/projects/ProjectDetailModal';
 import ClosingCtaBand from '@/components/ClosingCtaBand';
-import { Search, X, ArrowRight, ArrowLeft, RotateCcw } from 'lucide-react';
 
 export default function ProjectsView() {
+  const scopeRef = useRef<HTMLDivElement | null>(null);
   const { lang, isAr } = useLanguage();
+  const copy = getCopy(lang);
   const router = useRouter();
-  const pathname = usePathname() || '/projects';
+  const pathname = usePathname();
   const searchParams = useSearchParams();
-  const ArrowIcon = isAr ? ArrowLeft : ArrowRight;
 
-  const statusFilter: ProjectStatusFilter = parseStatusFilterParam(searchParams?.get('status') ?? null);
-  const scopeFilter: ProjectScopeKey | 'all' = parseScopeFilterParam(searchParams?.get('scope') ?? null);
-  const sortKey: ProjectSortKey = parseSortParam(searchParams?.get('sort') ?? null);
-  const queryFilter: string = searchParams?.get('q') ?? '';
+  const initialStatus = parseStatusFilterParam(searchParams?.get('status') ?? null);
+  const initialYear = parseYearFilterParam(searchParams?.get('year') ?? null);
+  const initialSort = parseSortParam(searchParams?.get('sort') ?? null);
+  const initialQuery = searchParams?.get('q') ?? '';
+  const initialProjectId = searchParams?.get('project') ?? null;
 
-  const [selectedProject, setSelectedProject] = useState<ProjectRecord | null>(null);
+  const [statusFilter, setStatusFilter] = useState<ProjectStatusFilter>(initialStatus);
+  const [yearFilter, setYearFilter] = useState<number | 'all'>(initialYear);
+  const [sortBy, setSortBy] = useState<ProjectSortKey>(initialSort);
+  const [searchQuery, setSearchQuery] = useState<string>(initialQuery);
+  const [selectedProject, setSelectedProject] = useState<ProjectRecord | null>(() =>
+    initialProjectId ? PROJECTS.find((p) => p.id === initialProjectId) ?? null : null
+  );
+
+  useLineReveal(scopeRef);
+  useImageReveal(scopeRef, '[data-image-reveal]', isAr);
+  useHairlineDraw(scopeRef, '[data-hairline]', isAr);
 
   const stats = useMemo(() => computeProjectStats(PROJECTS), []);
+  const years = useMemo(() => getProjectYears(PROJECTS), []);
+  const featured = useMemo(() => PROJECTS.filter((p) => p.featured), []);
 
   const filteredProjects = useMemo(
     () =>
       filterAndSortProjects(PROJECTS, {
         status: statusFilter,
-        scope: scopeFilter,
-        query: queryFilter,
-        sort: sortKey,
+        year: yearFilter,
+        query: searchQuery,
+        sort: sortBy,
       }),
-    [statusFilter, scopeFilter, queryFilter, sortKey]
+    [statusFilter, yearFilter, searchQuery, sortBy]
   );
 
-  const updateQueryParams = (updates: Record<string, string | null>) => {
+  const syncUrl = (next: {
+    status?: ProjectStatusFilter;
+    year?: number | 'all';
+    sort?: ProjectSortKey;
+    q?: string;
+    project?: string | null;
+  }) => {
     const params = new URLSearchParams(searchParams?.toString() ?? '');
-    for (const [k, v] of Object.entries(updates)) {
-      if (!v || v === 'all' || (k === 'sort' && v === 'featured')) {
-        params.delete(k);
-      } else {
-        params.set(k, v);
-      }
-    }
+    const st = next.status ?? statusFilter;
+    const yr = next.year ?? yearFilter;
+    const so = next.sort ?? sortBy;
+    const qq = next.q ?? searchQuery;
+    const pr = next.project !== undefined ? next.project : selectedProject?.id ?? null;
+
+    if (st !== 'all') params.set('status', st);
+    else params.delete('status');
+
+    if (yr !== 'all') params.set('year', String(yr));
+    else params.delete('year');
+
+    if (so !== 'featured') params.set('sort', so);
+    else params.delete('sort');
+
+    if (qq.trim()) params.set('q', qq.trim());
+    else params.delete('q');
+
+    if (pr) params.set('project', pr);
+    else params.delete('project');
+
     const qs = params.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
 
-  useEffect(() => {
-    if (!selectedProject) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSelectedProject(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedProject]);
+  const resetFilters = () => {
+    setStatusFilter('all');
+    setYearFilter('all');
+    setSortBy('featured');
+    setSearchQuery('');
+    syncUrl({ status: 'all', year: 'all', sort: 'featured', q: '' });
+  };
 
-  const statusTabs: { id: ProjectStatusFilter; labelEn: string; labelAr: string; count: number }[] = [
-    { id: 'all', labelEn: 'All', labelAr: 'الكل', count: stats.totalCount },
-    { id: 'completed', labelEn: 'Completed', labelAr: 'مكتمل', count: stats.completedCount },
-    { id: 'in-progress', labelEn: 'In Progress', labelAr: 'قيد التنفيذ', count: stats.inProgressCount },
-  ];
+  const openModal = (project: ProjectRecord) => {
+    setSelectedProject(project);
+    syncUrl({ project: project.id });
+  };
 
-  const allScopes = Object.keys(PROJECT_SCOPE_LABELS) as ProjectScopeKey[];
+  const closeModal = () => {
+    setSelectedProject(null);
+    syncUrl({ project: null });
+  };
+
+  const CornerArrow = isAr ? ArrowUpLeft : ArrowUpRight;
 
   return (
-    <div className="flex flex-col bg-[#FBF7F1] dark:bg-[#1F1A16] text-[#1F1A16] dark:text-[#F3EADD]">
-      {/* 1. Header + Computed KPI Summary */}
-      <section className="border-b border-[#E3D7C7] dark:border-[#3D332B] bg-[#F3EADD]/55 dark:bg-[#2B241E]/45 py-16 lg:py-24 pattern-brick">
-        <div className="mx-auto max-w-7xl px-6 lg:px-10 space-y-10">
-          <div className="max-w-3xl space-y-4">
-            <p className="text-xs font-semibold text-[#8E3315] dark:text-[#E8845C]">
-              {isAr ? 'محفظة المشاريع • عقار لاند' : 'Project Portfolio · Aqar Land'}
-            </p>
-            <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-[#1F1A16] dark:text-[#F3EADD] leading-tight text-balance">
-              {isAr ? 'مشاريع عقار لاند الموثقة' : 'Documented Projects & Works'}
+    <div
+      ref={scopeRef}
+      className="flex flex-col bg-[#FBF7F1] dark:bg-[#1F1A16] text-[#1F1A16] dark:text-[#F3EADD]"
+    >
+      {/* Hero */}
+      <section className="pt-32 sm:pt-36 pb-16 lg:pb-20 page-gutter border-b border-[#1F1A16]/14 dark:border-[#F3EADD]/14">
+        <div className="mx-auto max-w-[1440px] space-y-10">
+          <div className="space-y-6">
+            <div data-line-reveal>
+              <Eyebrow>{copy.projects.eyebrow}</Eyebrow>
+            </div>
+            <h1
+              data-line-reveal
+              className="display-hero text-[#1F1A16] dark:text-[#F3EADD] max-w-[16ch]"
+            >
+              {copy.projects.heading}
             </h1>
-            <p className="text-base sm:text-lg text-[#6B6057] dark:text-[#C2B5A6] leading-relaxed">
-              {isAr
-                ? 'سجل المشاريع السكنية والتعديلات المعمارية التي تتولى عقار لاند تنفيذها في أبوظبي.'
-                : 'Verified record of residential villa construction and architectural modification projects delivered by Aqar Land.'}
+            <p
+              data-line-reveal
+              className="text-base sm:text-lg lg:text-xl text-[#6B6057] dark:text-[#B8AEA3] max-w-2xl leading-relaxed"
+            >
+              {copy.projects.subtitle}
             </p>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-            <div className="rounded-xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#FBF7F1] dark:bg-[#1F1A16] p-5">
-              <p className="text-xs font-medium text-[#6B6057] dark:text-[#C2B5A6]">
-                {isAr ? 'إجمالي المشاريع' : 'Total Listed'}
+          <Hairline />
+
+          {/* Summary Row */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">
+            <div>
+              <p className="text-xs text-[#6B6057] dark:text-[#B8AEA3] mb-1">
+                {copy.projects.totalListed}
               </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums">{stats.totalCount}</p>
+              <p dir="ltr" className="text-4xl font-light tabular-nums">
+                {stats.totalCount}
+              </p>
             </div>
-            <div className="rounded-xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#FBF7F1] dark:bg-[#1F1A16] p-5">
-              <p className="text-xs font-medium text-[#6B6057] dark:text-[#C2B5A6]">
-                {isAr ? 'مكتمل' : 'Completed'}
+            <div>
+              <p className="text-xs text-[#6B6057] dark:text-[#B8AEA3] mb-1">
+                {copy.projects.completed}
               </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums">{stats.completedCount}</p>
+              <p dir="ltr" className="text-4xl font-light tabular-nums">
+                {stats.completedCount}
+              </p>
             </div>
-            <div className="rounded-xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#FBF7F1] dark:bg-[#1F1A16] p-5">
-              <p className="text-xs font-medium text-[#6B6057] dark:text-[#C2B5A6]">
-                {isAr ? 'قيد التنفيذ' : 'In Progress'}
+            <div>
+              <p className="text-xs text-[#6B6057] dark:text-[#B8AEA3] mb-1">
+                {copy.projects.inProgress}
               </p>
-              <p className="mt-1 text-2xl font-bold text-[#8E3315] dark:text-[#E8845C] tabular-nums">
+              <p dir="ltr" className="text-4xl font-light tabular-nums">
                 {stats.inProgressCount}
               </p>
             </div>
-            <div className="rounded-xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#FBF7F1] dark:bg-[#1F1A16] p-5">
-              <p className="text-xs font-medium text-[#6B6057] dark:text-[#C2B5A6]">
-                {isAr ? 'إجمالي قيمة المشاريع (درهم)' : 'Combined Project Value (AED)'}
+            <div>
+              <p className="text-xs text-[#6B6057] dark:text-[#B8AEA3] mb-1">
+                {copy.projects.combinedValue}
               </p>
-              <p className="mt-1 text-2xl font-bold text-[#8E3315] dark:text-[#E8845C] tabular-nums" dir="ltr">
+              <p dir="ltr" className="text-3xl sm:text-4xl font-light tabular-nums">
                 {stats.totalValueMillionsFormatted}
               </p>
             </div>
@@ -135,99 +186,52 @@ export default function ProjectsView() {
         </div>
       </section>
 
-      {/* 2. Interactive Filter / Scope / Search / Sort Bar */}
-      <section className="sticky top-20 z-30 border-b border-[#E3D7C7] dark:border-[#3D332B] bg-[#FBF7F1]/95 dark:bg-[#1F1A16]/95 backdrop-blur-md">
-        <div className="mx-auto max-w-7xl px-6 lg:px-10 py-4 space-y-3">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            {/* Status Filter Buttons */}
-            <div
-              role="group"
-              aria-label={isAr ? 'تصفية حسب الحالة' : 'Filter by status'}
-              className="flex flex-wrap items-center gap-2"
-            >
-              {statusTabs.map((tab) => {
-                const isActive = statusFilter === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => updateQueryParams({ status: tab.id })}
-                    className={`min-h-[42px] inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold border transition-colors focus-visible:outline-2 focus-visible:outline-[#1793D4] ${
-                      isActive
-                        ? 'border-[#C2491D] bg-[#C2491D] text-white'
-                        : 'border-[#DFD1C0] dark:border-[#3D332B] bg-[#F3EADD]/50 dark:bg-[#2B241E] text-[#1F1A16] dark:text-[#F3EADD] hover:border-[#C2491D]'
-                    }`}
-                  >
-                    <span>{isAr ? tab.labelAr : tab.labelEn}</span>
-                    <span className="tabular-nums opacity-85">({tab.count})</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Search & Sort Controls */}
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="relative flex-1 sm:flex-initial sm:w-64">
-                <Search className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3.5 h-4 w-4 text-[#6B6057] dark:text-[#C2B5A6]" />
-                <input
-                  type="search"
-                  aria-label={isAr ? 'بحث في المشاريع' : 'Search projects'}
-                  value={queryFilter}
-                  onChange={(e) => updateQueryParams({ q: e.target.value || null })}
-                  placeholder={isAr ? 'بحث بالوصف أو المرفق...' : 'Search scope or year...'}
-                  className="min-h-[42px] w-full rounded-xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#FBF7F1] dark:bg-[#2B241E] ps-10 pe-4 py-2 text-sm text-[#1F1A16] dark:text-[#F3EADD] placeholder:text-[#6B6057]/75 dark:placeholder:text-[#C2B5A6]/65 focus:outline-2 focus:outline-[#1793D4]"
-                />
-              </div>
-
-              <select
-                aria-label={isAr ? 'ترتيب المشاريع' : 'Sort projects'}
-                value={sortKey}
-                onChange={(e) => updateQueryParams({ sort: e.target.value })}
-                className="min-h-[42px] rounded-xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#FBF7F1] dark:bg-[#2B241E] px-3.5 py-2 text-xs font-semibold text-[#1F1A16] dark:text-[#F3EADD] focus:outline-2 focus:outline-[#1793D4]"
-              >
-                <option value="featured">{isAr ? 'الترتيب الافتراضي' : 'Default order'}</option>
-                <option value="value-desc">{isAr ? 'الأعلى قيمة (درهم)' : 'Highest value (AED)'}</option>
-                <option value="value-asc">{isAr ? 'الأقل قيمة (درهم)' : 'Lowest value (AED)'}</option>
-                <option value="year-desc">{isAr ? 'الأحدث' : 'Most recent'}</option>
-              </select>
-            </div>
+      {/* Featured Row */}
+      <section className="bg-[#F3EADD] dark:bg-[#2B241E] border-b border-[#1F1A16]/14 dark:border-[#F3EADD]/14 page-gutter py-20 lg:py-24">
+        <div className="mx-auto max-w-[1440px] space-y-10">
+          <div className="space-y-3">
+            <Eyebrow>{copy.projects.featuredEyebrow}</Eyebrow>
+            <h2 className="heading-section text-[#1F1A16] dark:text-[#F3EADD]">
+              {copy.projects.featuredHeading}
+            </h2>
           </div>
 
-          {/* Scope Tag Filter Buttons */}
-          <div
-            role="group"
-            aria-label={isAr ? 'تصفية حسب نطاق العمل' : 'Filter by scope element'}
-            className="flex items-center gap-2 overflow-x-auto pb-1"
-          >
-            <button
-              type="button"
-              aria-pressed={scopeFilter === 'all'}
-              onClick={() => updateQueryParams({ scope: null })}
-              className={`min-h-[36px] shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors ${
-                scopeFilter === 'all'
-                  ? 'border-[#1F1A16] dark:border-[#F3EADD] bg-[#1F1A16] dark:bg-[#F3EADD] text-[#FBF7F1] dark:text-[#1F1A16]'
-                  : 'border-[#DFD1C0] dark:border-[#3D332B] text-[#6B6057] dark:text-[#C2B5A6] hover:border-[#C2491D]'
-              }`}
-            >
-              {isAr ? 'جميع النطاقات' : 'All Scopes'}
-            </button>
-
-            {allScopes.map((sKey) => {
-              const active = scopeFilter === sKey;
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            {featured.map((project) => {
+              const slotId = `project-card-${String(project.order).padStart(2, '0')}`;
               return (
                 <button
-                  key={sKey}
+                  key={project.id}
                   type="button"
-                  aria-pressed={active}
-                  onClick={() => updateQueryParams({ scope: active ? null : sKey })}
-                  className={`min-h-[36px] shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors ${
-                    active
-                      ? 'border-[#1F1A16] dark:border-[#F3EADD] bg-[#1F1A16] dark:bg-[#F3EADD] text-[#FBF7F1] dark:text-[#1F1A16]'
-                      : 'border-[#DFD1C0] dark:border-[#3D332B] text-[#6B6057] dark:text-[#C2B5A6] hover:border-[#C2491D]'
-                  }`}
+                  onClick={() => openModal(project)}
+                  className="group text-start flex flex-col gap-4 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1793D4] focus-visible:outline-offset-4 rounded-2xl"
                 >
-                  {isAr ? PROJECT_SCOPE_LABELS[sKey].ar : PROJECT_SCOPE_LABELS[sKey].en}
+                  <div data-image-reveal className="overflow-hidden rounded-2xl w-full">
+                    <MediaSlot
+                      id={slotId}
+                      locale={lang}
+                      zoomOnHover
+                      sizes="(max-width: 768px) 94vw, 30vw"
+                    />
+                  </div>
+                  <div className="w-full space-y-2 border-t border-[#1F1A16]/14 dark:border-[#F3EADD]/14 pt-4">
+                    <div className="flex items-center justify-between text-xs text-[#6B6057] dark:text-[#B8AEA3]">
+                      <span>
+                        {project.status === 'completed'
+                          ? copy.projects.completed
+                          : copy.projects.inProgress}
+                      </span>
+                      <span dir="ltr" className="tabular-nums">
+                        {project.year ?? copy.projects.ongoing}
+                      </span>
+                    </div>
+                    <h3 className="text-lg font-medium text-[#1F1A16] dark:text-[#F3EADD] group-hover:text-[#8E3315] dark:group-hover:text-[#E8845C] transition-colors leading-snug">
+                      {isAr ? project.titleAr : project.titleEn}
+                    </h3>
+                    <p dir="ltr" className="text-sm font-semibold tabular-nums">
+                      AED {formatAedAmount(project.amountAed)}
+                    </p>
+                  </div>
                 </button>
               );
             })}
@@ -235,219 +239,227 @@ export default function ProjectsView() {
         </div>
       </section>
 
-      {/* 3. Projects Grid */}
-      <section className="py-16 lg:py-24">
-        <div className="mx-auto max-w-7xl px-6 lg:px-10">
+      {/* Filter Bar & Hairline-Ruled Project Ledger */}
+      <section className="page-gutter py-20 lg:py-28">
+        <div className="mx-auto max-w-[1440px] space-y-10">
+          <div className="space-y-3">
+            <Eyebrow>{copy.projects.ledgerEyebrow}</Eyebrow>
+            <h2 className="heading-section text-[#1F1A16] dark:text-[#F3EADD]">
+              {copy.projects.ledgerHeading}
+            </h2>
+          </div>
+
+          {!PROJECT_PHOTOS_ARE_ACTUAL && (
+            <p className="text-xs sm:text-sm text-[#6B6057] dark:text-[#B8AEA3] border-s-2 border-[#C2491D] dark:border-[#E8845C] ps-4">
+              {copy.projects.illustrativeBanner}
+            </p>
+          )}
+
+          {/* Controls */}
+          <div className="flex flex-col gap-5 border-y border-[#1F1A16]/14 dark:border-[#F3EADD]/14 py-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              {/* Status Chips */}
+              <div
+                role="group"
+                aria-label={copy.projects.filterStatusAria}
+                className="flex flex-wrap items-center gap-2"
+              >
+                {(['all', 'completed', 'in-progress'] as ProjectStatusFilter[]).map((st) => {
+                  const active = statusFilter === st;
+                  const label =
+                    st === 'all'
+                      ? copy.projects.all
+                      : st === 'completed'
+                      ? copy.projects.completed
+                      : copy.projects.inProgress;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setStatusFilter(st);
+                        syncUrl({ status: st });
+                      }}
+                      className={`min-h-[40px] rounded-[12px] px-4 py-2 text-sm font-medium border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#1F1A16] text-[#F3EADD] border-[#1F1A16] dark:bg-[#F3EADD] dark:text-[#1F1A16] dark:border-[#F3EADD]'
+                          : 'bg-transparent text-[#1F1A16] dark:text-[#F3EADD] border-[#1F1A16]/18 dark:border-[#F3EADD]/20 hover:border-[#C2491D] dark:hover:border-[#E8845C]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Year Chips */}
+              <div
+                role="group"
+                aria-label={copy.projects.filterYearAria}
+                className="flex flex-wrap items-center gap-2"
+              >
+                <button
+                  type="button"
+                  aria-pressed={yearFilter === 'all'}
+                  onClick={() => {
+                    setYearFilter('all');
+                    syncUrl({ year: 'all' });
+                  }}
+                  className={`min-h-[40px] rounded-[12px] px-3.5 py-2 text-xs font-medium border transition-colors cursor-pointer ${
+                    yearFilter === 'all'
+                      ? 'bg-[#C2491D] text-white border-[#C2491D]'
+                      : 'bg-transparent text-[#6B6057] dark:text-[#B8AEA3] border-[#1F1A16]/14 dark:border-[#F3EADD]/14 hover:border-[#C2491D]'
+                  }`}
+                >
+                  {copy.projects.allYears}
+                </button>
+                {years.map((yr) => {
+                  const active = yearFilter === yr;
+                  return (
+                    <button
+                      key={yr}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setYearFilter(yr);
+                        syncUrl({ year: yr });
+                      }}
+                      dir="ltr"
+                      className={`min-h-[40px] rounded-[12px] px-3.5 py-2 text-xs font-medium tabular-nums border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#C2491D] text-white border-[#C2491D]'
+                          : 'bg-transparent text-[#6B6057] dark:text-[#B8AEA3] border-[#1F1A16]/14 dark:border-[#F3EADD]/14 hover:border-[#C2491D]'
+                      }`}
+                    >
+                      {yr}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search
+                  className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3.5 h-4 w-4 text-[#6B6057] dark:text-[#B8AEA3]"
+                  strokeWidth={1.75}
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  aria-label={copy.projects.searchAria}
+                  placeholder={copy.projects.searchPlaceholder}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSearchQuery(val);
+                    syncUrl({ q: val });
+                  }}
+                  className="w-full min-h-[44px] rounded-[12px] border border-[#1F1A16]/18 dark:border-[#F3EADD]/20 bg-[#F3EADD]/45 dark:bg-[#2B241E] ps-10 pe-4 text-sm text-[#1F1A16] dark:text-[#F3EADD] placeholder:text-[#6B6057]/70 dark:placeholder:text-[#B8AEA3]/60"
+                />
+              </div>
+
+              <select
+                value={sortBy}
+                aria-label={copy.projects.sortAria}
+                onChange={(e) => {
+                  const nextSort = parseSortParam(e.target.value);
+                  setSortBy(nextSort);
+                  syncUrl({ sort: nextSort });
+                }}
+                className="min-h-[44px] rounded-[12px] border border-[#1F1A16]/18 dark:border-[#F3EADD]/20 bg-[#F3EADD]/45 dark:bg-[#2B241E] px-4 text-sm text-[#1F1A16] dark:text-[#F3EADD]"
+              >
+                <option value="featured">{copy.projects.sortDefault}</option>
+                <option value="value-desc">{copy.projects.sortValueDesc}</option>
+                <option value="value-asc">{copy.projects.sortValueAsc}</option>
+                <option value="year-desc">{copy.projects.sortYearDesc}</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Hairline-Ruled Rows */}
           {filteredProjects.length === 0 ? (
-            <div className="rounded-2xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#F3EADD]/40 dark:bg-[#2B241E] p-12 text-center space-y-4">
-              <p className="text-base font-semibold text-[#1F1A16] dark:text-[#F3EADD]">
-                {isAr ? 'لم يتم العثور على مشاريع مطابقة للتصفية الحالية.' : 'No projects match your current filters.'}
-              </p>
+            <div className="py-16 text-center space-y-4">
+              <p className="text-base text-[#6B6057] dark:text-[#B8AEA3]">{copy.projects.empty}</p>
               <button
                 type="button"
-                onClick={() => updateQueryParams({ status: null, scope: null, q: null, sort: null })}
-                className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[#C2491D] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#8E3315] transition-colors"
+                onClick={resetFilters}
+                className="min-h-[44px] inline-flex items-center rounded-[12px] bg-[#C2491D] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#8E3315] transition-colors cursor-pointer"
               >
-                <RotateCcw className="h-4 w-4" />
-                <span>{isAr ? 'إعادة ضبط الفلاتر' : 'Reset Filters'}</span>
+                {copy.projects.reset}
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
-              {filteredProjects.map((project) => {
-                const isCompleted = project.status === 'completed';
-                return (
-                  <article
-                    key={project.id}
-                    className="rounded-2xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#F3EADD]/40 dark:bg-[#2B241E]/85 overflow-hidden flex flex-col"
+            <div>
+              {/* Table Header (desktop) */}
+              <div className="hidden lg:grid lg:grid-cols-12 gap-4 pb-3 text-xs font-medium text-[#6B6057] dark:text-[#B8AEA3] border-b border-[#1F1A16]/14 dark:border-[#F3EADD]/14">
+                <div className="col-span-6">{copy.projects.colProject}</div>
+                <div className="col-span-2">{copy.projects.colStatus}</div>
+                <div className="col-span-1">{copy.projects.colYear}</div>
+                <div className="col-span-2 text-end">{copy.projects.colValue}</div>
+                <div className="col-span-1" />
+              </div>
+
+              {filteredProjects.map((project) => (
+                <button
+                  key={project.id}
+                  type="button"
+                  onClick={() => openModal(project)}
+                  className="group w-full text-start grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 items-center py-6 border-b border-[#1F1A16]/14 dark:border-[#F3EADD]/14 hover:bg-[#F3EADD]/55 dark:hover:bg-[#2B241E]/60 px-2 -mx-2 rounded-lg transition-colors cursor-pointer"
+                >
+                  <div className="lg:col-span-6 flex items-baseline gap-4">
+                    <span
+                      dir="ltr"
+                      className="text-xs font-semibold tabular-nums text-[#8E3315] dark:text-[#E8845C] shrink-0"
+                    >
+                      {String(project.order).padStart(2, '0')}
+                    </span>
+                    <span className="text-base sm:text-lg font-medium text-[#1F1A16] dark:text-[#F3EADD] group-hover:text-[#8E3315] dark:group-hover:text-[#E8845C] transition-colors">
+                      {isAr ? project.titleAr : project.titleEn}
+                    </span>
+                  </div>
+
+                  <div className="lg:col-span-2 flex items-center gap-2 text-sm text-[#6B6057] dark:text-[#B8AEA3]">
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 shrink-0 ${
+                        project.status === 'completed'
+                          ? 'bg-[#8E3315] dark:bg-[#E8845C]'
+                          : 'bg-[#1793D4]'
+                      }`}
+                    />
+                    <span>
+                      {project.status === 'completed'
+                        ? copy.projects.completed
+                        : copy.projects.inProgress}
+                    </span>
+                  </div>
+
+                  <div
+                    dir="ltr"
+                    className="lg:col-span-1 text-sm tabular-nums text-[#6B6057] dark:text-[#B8AEA3]"
                   >
-                    <div className="relative aspect-[4/3] w-full bg-[#2B241E]">
-                      <Image
-                        src={project.imageUrl}
-                        alt={isAr ? project.altAr : project.altEn}
-                        fill
-                        sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        className="object-cover"
-                      />
-                    </div>
-                    {!PROJECT_PHOTOS_ARE_ACTUAL && (
-                      <p className="px-6 pt-3 text-[11px] text-[#6B6057] dark:text-[#C2B5A6]">
-                        {isAr ? 'صورة توضيحية' : 'Illustrative image'}
-                      </p>
-                    )}
+                    {project.year ?? copy.projects.ongoing}
+                  </div>
 
-                    <div className="p-6 flex-1 flex flex-col justify-between gap-5">
-                      <div className="space-y-3">
-                        <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#6B6057] dark:text-[#C2B5A6]">
-                          <span
-                            className={
-                              isCompleted
-                                ? 'font-semibold text-[#1F1A16] dark:text-[#F3EADD]'
-                                : 'font-semibold text-[#8E3315] dark:text-[#E8845C]'
-                            }
-                          >
-                            {isCompleted
-                              ? isAr
-                                ? 'مكتمل'
-                                : 'Completed'
-                              : isAr
-                              ? 'قيد التنفيذ'
-                              : 'In Progress'}
-                          </span>
-                          {project.year && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="tabular-nums">{project.year}</span>
-                            </>
-                          )}
-                        </div>
+                  <div
+                    dir="ltr"
+                    className="lg:col-span-2 lg:text-end text-sm sm:text-base font-semibold tabular-nums text-[#1F1A16] dark:text-[#F3EADD]"
+                  >
+                    {formatAedAmount(project.amountAed)}
+                  </div>
 
-                        <h2 className="text-lg font-bold text-[#1F1A16] dark:text-[#F3EADD] leading-snug">
-                          {isAr ? project.titleAr : project.titleEn}
-                        </h2>
-
-                        <p className="text-sm font-semibold text-[#8E3315] dark:text-[#E8845C] tabular-nums">
-                          {isAr
-                            ? `قيمة المشروع (درهم): ${formatAedAmount(project.amountAed)}`
-                            : `Project value (AED): ${formatAedAmount(project.amountAed)}`}
-                        </p>
-
-                        <p className="text-xs text-[#6B6057] dark:text-[#C2B5A6] leading-relaxed">
-                          {project.scopes
-                            .map((sc) => (isAr ? PROJECT_SCOPE_LABELS[sc].ar : PROJECT_SCOPE_LABELS[sc].en))
-                            .join(' · ')}
-                        </p>
-                      </div>
-
-                      <div className="pt-4 border-t border-[#E3D7C7] dark:border-[#3D332B] flex items-center justify-between gap-3">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedProject(project)}
-                          className="min-h-[40px] text-sm font-semibold text-[#8E3315] dark:text-[#E8845C] hover:underline focus-visible:outline-2 focus-visible:outline-[#1793D4] rounded-md"
-                        >
-                          {isAr ? 'عرض النطاق الكامل' : 'View full scope'}
-                        </button>
-
-                        <Link
-                          href={`${getLocalizedPath('/contact', lang)}?project=${project.id}`}
-                          className="min-h-[40px] inline-flex items-center gap-1.5 text-xs font-semibold text-[#1F1A16] dark:text-[#F3EADD] hover:text-[#8E3315] dark:hover:text-[#E8845C]"
-                        >
-                          <span>{isAr ? 'مشروع مماثل' : 'Inquire'}</span>
-                          <ArrowIcon className="h-3.5 w-3.5" />
-                        </Link>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
+                  <div className="hidden lg:flex lg:col-span-1 justify-end text-[#6B6057] dark:text-[#B8AEA3] group-hover:text-[#8E3315] dark:group-hover:text-[#E8845C]">
+                    <CornerArrow className="h-4 w-4" strokeWidth={1.75} />
+                  </div>
+                </button>
+              ))}
             </div>
           )}
         </div>
       </section>
 
-      {/* Accessible Project Detail Modal */}
-      {selectedProject && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="project-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 sm:p-6"
-          onClick={() => setSelectedProject(null)}
-        >
-          <div
-            className="w-full max-w-2xl rounded-2xl border border-[#DFD1C0] dark:border-[#3D332B] bg-[#FBF7F1] dark:bg-[#1F1A16] overflow-hidden shadow-xl max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="relative aspect-[16/9] w-full bg-[#2B241E]">
-              <Image
-                src={selectedProject.imageUrl}
-                alt={isAr ? selectedProject.altAr : selectedProject.altEn}
-                fill
-                sizes="(max-width: 768px) 100vw, 672px"
-                className="object-cover"
-              />
-              <button
-                type="button"
-                onClick={() => setSelectedProject(null)}
-                aria-label={isAr ? 'إغلاق نافذة المشروع' : 'Close project details'}
-                className="absolute top-3 end-3 min-h-[42px] min-w-[42px] inline-flex items-center justify-center rounded-xl bg-[#1F1A16]/80 text-white hover:bg-[#C2491D] transition-colors focus-visible:outline-2 focus-visible:outline-[#1793D4]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="p-6 sm:p-8 space-y-5">
-              {!PROJECT_PHOTOS_ARE_ACTUAL && (
-                <p className="text-xs text-[#6B6057] dark:text-[#C2B5A6]">
-                  {isAr ? 'صورة توضيحية' : 'Illustrative image'}
-                </p>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#6B6057] dark:text-[#C2B5A6]">
-                <span className="font-semibold text-[#8E3315] dark:text-[#E8845C]">
-                  {selectedProject.status === 'completed'
-                    ? isAr
-                      ? 'مكتمل'
-                      : 'Completed'
-                    : isAr
-                    ? 'قيد التنفيذ'
-                    : 'In Progress'}
-                </span>
-                {selectedProject.year && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="tabular-nums">{selectedProject.year}</span>
-                  </>
-                )}
-              </div>
-
-              <h2 id="project-modal-title" className="text-2xl font-bold text-[#1F1A16] dark:text-[#F3EADD]">
-                {isAr ? selectedProject.titleAr : selectedProject.titleEn}
-              </h2>
-
-              <p className="text-base font-semibold text-[#8E3315] dark:text-[#E8845C] tabular-nums">
-                {isAr
-                  ? `قيمة المشروع (درهم): ${formatAedAmount(selectedProject.amountAed)}`
-                  : `Project value (AED): ${formatAedAmount(selectedProject.amountAed)}`}
-              </p>
-
-              <p className="text-sm sm:text-base text-[#6B6057] dark:text-[#C2B5A6] leading-relaxed">
-                {isAr ? selectedProject.scopeSummaryAr : selectedProject.scopeSummaryEn}
-              </p>
-
-              <div className="pt-2 border-t border-[#E3D7C7] dark:border-[#3D332B]">
-                <p className="text-xs font-semibold text-[#6B6057] dark:text-[#C2B5A6] mb-1.5">
-                  {isAr ? 'عناصر النطاق:' : 'Included Elements:'}
-                </p>
-                <p className="text-sm font-medium text-[#1F1A16] dark:text-[#F3EADD]">
-                  {selectedProject.scopes
-                    .map((sc) => (isAr ? PROJECT_SCOPE_LABELS[sc].ar : PROJECT_SCOPE_LABELS[sc].en))
-                    .join(' · ')}
-                </p>
-              </div>
-
-              <div className="pt-4 border-t border-[#E3D7C7] dark:border-[#3D332B] flex flex-wrap items-center justify-between gap-3">
-                <Link
-                  href={`${getLocalizedPath('/contact', lang)}?project=${selectedProject.id}`}
-                  className="min-h-[46px] inline-flex items-center gap-2 rounded-xl bg-[#C2491D] px-6 py-3 text-sm font-semibold text-white hover:bg-[#8E3315] transition-colors"
-                >
-                  <span>{isAr ? 'طلب استشارة لمشروع مماثل' : 'Discuss a Similar Project'}</span>
-                  <ArrowIcon className="h-4 w-4" />
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedProject(null)}
-                  className="min-h-[44px] rounded-xl border border-[#DFD1C0] dark:border-[#3D332B] px-5 py-2.5 text-sm font-semibold text-[#1F1A16] dark:text-[#F3EADD]"
-                >
-                  {isAr ? 'إغلاق' : 'Close'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
+      <ProjectDetailModal project={selectedProject} onClose={closeModal} />
       <ClosingCtaBand />
     </div>
   );

@@ -213,20 +213,32 @@ export function formatAedAmount(amountAed: number): string {
 
 export interface ProjectFilterOptions {
   status?: ProjectStatusFilter;
+  year?: number | 'all';
   scope?: ProjectScopeKey | 'all';
   query?: string;
   sort?: ProjectSortKey;
+}
+
+export function getProjectYears(items: readonly ProjectRecord[] = PROJECTS): number[] {
+  const unique = new Set<number>();
+  for (const item of items) {
+    if (typeof item.year === 'number') {
+      unique.add(item.year);
+    }
+  }
+  return Array.from(unique).sort((a, b) => b - a);
 }
 
 export function filterAndSortProjects(
   items: readonly ProjectRecord[],
   options: ProjectFilterOptions = {}
 ): ProjectRecord[] {
-  const { status = 'all', scope = 'all', query = '', sort = 'featured' } = options;
+  const { status = 'all', year = 'all', scope = 'all', query = '', sort = 'featured' } = options;
   const normalizedQuery = query.trim().toLowerCase();
 
   const filtered = items.filter((project) => {
     if (status !== 'all' && project.status !== status) return false;
+    if (year !== 'all' && project.year !== year) return false;
     if (scope !== 'all' && !project.scopes.includes(scope)) return false;
     if (normalizedQuery) {
       const searchable = [
@@ -265,6 +277,13 @@ export function filterAndSortProjects(
 
 export function parseStatusFilterParam(val: string | null): ProjectStatusFilter {
   if (val === 'completed' || val === 'in-progress') return val;
+  return 'all';
+}
+
+export function parseYearFilterParam(val: string | null): number | 'all' {
+  if (!val || val === 'all') return 'all';
+  const parsed = Number(val);
+  if (Number.isInteger(parsed) && parsed >= 2000 && parsed <= 2100) return parsed;
   return 'all';
 }
 
